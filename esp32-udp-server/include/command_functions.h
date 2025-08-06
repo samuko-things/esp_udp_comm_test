@@ -12,16 +12,16 @@ float sensorA, sensorB, sensorC;
 //--------------- global functions ----------------//
 String commandLed(int state){
   ledState = state;
-  digitalWrite(LED_BUILTIN, ledState);
+  // digitalWrite(LED_BUILTIN, ledState);
   return String(ledState);
 }
 
 String readSensorData(String cmd_route){
-  String data = String(sensorA, 3);
+  String data = String(sensorA, 4);
   data += ",";
-  data += String(sensorB, 3);
+  data += String(sensorB, 4);
   data += ",";
-  data += String(sensorC, 3);
+  data += String(sensorC, 4);
   return data;
 }
 //-------------------------------------------------//

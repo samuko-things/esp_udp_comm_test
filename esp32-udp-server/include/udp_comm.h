@@ -1,31 +1,42 @@
-#ifndef WEBSOCKET_COMM_H
-#define WEBSOCKET_COMM_H
+#ifndef UDP_COMM_H
+#define UDP_COMM_H
 
-#include <WebSocketsServer.h>
+#include <WiFiUdp.h>
 #include "command_functions.h"
+
+WiFiUDP Udp;
+unsigned int localUdpPort = 4210;  //  port to listen on
+char incomingPacket[256];  // buffer for incoming packets
 
 String dataMsg = "", dataMsgBuffer, dataMsgBufferArray[3];
 String sendMsg = "";
 
-WebSocketsServer webSocketServer = WebSocketsServer(81); // the websocket uses port 81 (standard port for websockets )
+void send_data_udp(String msg){
+  Udp.beginPacket(Udp.remoteIP(), Udp.remotePort());
+  Udp.printf(msg.c_str());
+  Udp.endPacket();
+}
 
-
-void webSocketEvent(byte clientNum, WStype_t type, uint8_t *payload, size_t length)
-{
-  int indexPos = 0, i = 0;
-  switch (type)
+void recieve_and_send_data(){
+  // Serial.println("working");
+  int packetSize = Udp.parsePacket();
+  if (packetSize)
   {
-  case WStype_DISCONNECTED:
-    Serial.println("Client " + String(clientNum) + " disconnected");
-    break;
+    // receive incoming UDP packets
+    // Serial.printf("Received %d bytes from %s, port %d\n", packetSize, Udp.remoteIP().toString().c_str(), Udp.remotePort());
+    int len = Udp.read(incomingPacket, 255);
+      if (len > 0)
+      {
+        incomingPacket[len] = 0;
+      }
 
-  case WStype_CONNECTED:
-    Serial.println("Client " + String(clientNum) + " connected");
-    break;
+    // Serial.printf("UDP packet contents: %s\n", incomingPacket);
 
-  case WStype_TEXT:
-    dataMsg = String((char *)payload);
-    Serial.println(dataMsg);
+    dataMsg = String(incomingPacket);
+    // Serial.println(dataMsg);
+    dataMsg.trim();
+
+    int indexPos = 0, i = 0;
 
     if (dataMsg != "")
     {
@@ -48,8 +59,8 @@ void webSocketEvent(byte clientNum, WStype_t type, uint8_t *payload, size_t leng
       } while (indexPos >= 0);
     }
 
-    Serial.println(dataMsgBufferArray[0]);
-    Serial.println(dataMsgBufferArray[1]);
+    // Serial.println(dataMsgBufferArray[0]);
+    // Serial.println(dataMsgBufferArray[1]);
 
     if (dataMsgBufferArray[0] != "")
     {
@@ -58,13 +69,13 @@ void webSocketEvent(byte clientNum, WStype_t type, uint8_t *payload, size_t leng
       if (dataMsgBufferArray[0] == "/led")
       {
         sendMsg = commandLed(dataMsgBufferArray[1].toInt());
-        webSocketServer.sendTXT(clientNum, sendMsg);
+        send_data_udp(sendMsg);
       }
 
       else if (dataMsgBufferArray[0] == "/sensor")
       {
         sendMsg = readSensorData(dataMsgBufferArray[0]);
-        webSocketServer.sendTXT(clientNum, sendMsg);
+        send_data_udp(sendMsg);
       }
 
       digitalWrite(LED_BUILTIN, LOW);
@@ -74,7 +85,7 @@ void webSocketEvent(byte clientNum, WStype_t type, uint8_t *payload, size_t leng
       digitalWrite(LED_BUILTIN, HIGH);
 
       sendMsg = "0";
-      webSocketServer.sendTXT(clientNum, sendMsg);
+      send_data_udp(sendMsg);
 
       digitalWrite(LED_BUILTIN, LOW);
     }
@@ -85,19 +96,7 @@ void webSocketEvent(byte clientNum, WStype_t type, uint8_t *payload, size_t leng
     dataMsgBufferArray[0] = "";
     dataMsgBufferArray[1] = "";
     dataMsgBufferArray[2] = "";
-    break;
-
-  // For everything else: do nothing
-  // case WStype_BIN:
-  // case WStype_ERROR:
-  // case WStype_FRAGMENT_TEXT_START:
-  // case WStype_FRAGMENT_BIN_START:
-  // case WStype_FRAGMENT:
-  // case WStype_FRAGMENT_FIN:
-
-  default:
-    break;
-  }
+  } 
 }
 
 #endif
